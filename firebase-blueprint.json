@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and registration status",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "jobRole": { "type": "string", "enum": ["Juiz de Direito", "Desembargador", "Conselheiro", "CSM"] },
+        "workplace": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["Utilizador", "Administrador"] },
+        "registeredEventId": { "type": "string" },
+        "registeredDateId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "jobRole", "workplace", "email", "role"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "An event created by an admin",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "registrationType": { "type": "string", "enum": ["single", "multiple"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "restrictedJobRoles": { "type": "array", "items": { "type": "string" } },
+        "restrictedWorkplaces": { "type": "array", "items": { "type": "string" } },
+        "documents": { "type": "array", "items": { "type": "object" } },
+        "isTemplate": { "type": "boolean" },
+        "isArchived": { "type": "boolean" },
+        "autoArchiveAfterLastDate": { "type": "boolean" }
+      },
+      "required": ["name"]
+    },
+    "EventDate": {
+      "title": "EventDate",
+      "description": "A specific date for an event",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "description": { "type": "string" },
+        "maxInscriptions": { "type": "integer" },
+        "meetingLink": { "type": "string" },
+        "currentInscriptions": { "type": "integer" },
+        "restrictedJobRoles": { "type": "array", "items": { "type": "string" } },
+        "restrictedWorkplaces": { "type": "array", "items": { "type": "string" } },
+        "documents": { "type": "array", "items": { "type": "object" } }
+      },
+      "required": ["eventId", "date", "maxInscriptions"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "A global document shared across events and dates",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "type": { "type": "string", "enum": ["word", "pdf"] },
+        "storagePath": { "type": "string" },
+        "refCount": { "type": "integer" }
+      },
+      "required": ["id", "name", "url", "type", "storagePath", "refCount"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "User registration for an event date",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "eventId": { "type": "string" },
+        "dateId": { "type": "string" },
+        "createdAt": { "type": "integer" },
+        "confirmedParticipation": { "type": "boolean" },
+        "confirmedAt": { "type": "integer" }
+      },
+      "required": ["id", "userId", "eventId", "dateId", "createdAt"]
+    },
+    "QueuedEmail": {
+      "title": "QueuedEmail",
+      "description": "An email in the persistent SMTP queue",
+      "type": "object",
+      "properties": {
+        "to": { "type": "string" },
+        "fullName": { "type": "string" },
+        "subject": { "type": "string" },
+        "text": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "sent", "failed"] },
+        "attempts": { "type": "integer" },
+        "nextAttemptAt": { "type": "integer" },
+        "createdAt": { "type": "integer" },
+        "lastAttemptAt": { "type": "integer" },
+        "error": { "type": "string" }
+      },
+      "required": ["to", "subject", "text", "status", "attempts", "nextAttemptAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/registrations/{regId}": {
+      "schema": "Registration",
+      "description": "User registrations"
+    },
+    "/events/{eventId}": {
+      "schema": "Event",
+      "description": "Event titles"
+    },
+    "/events/{eventId}/dates/{dateId}": {
+      "schema": "EventDate",
+      "description": "Specific dates for events"
+    },
+    "/documents/{docId}": {
+      "schema": "Document",
+      "description": "Global documents registry"
+    },
+    "/emails/{emailId}": {
+      "schema": "QueuedEmail",
+      "description": "Persistent SMTP email sending queue and status tracker"
+    }
+  }
+}

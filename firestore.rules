@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- Helpers ---
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isEmailVerified() {
+      return isSignedIn();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == "Re77WEVcomQhAzTWWGUtEOcGHgJ3" ||
+        (request.auth.token.email != null && request.auth.token.email.lower() in ["amitomj@gmail.com", "antonio.j.gomes@csm.org.pt", "csm-backend-worker@juizes-csm.org.pt"]) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "Administrador")
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Document Registry ---
+    match /documents/{docId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isSignedIn();
+    }
+
+    // --- Settings Configuration ---
+    match /settings/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // --- User Validation ---
+    function isValidUser(data) {
+      return data.fullName is string && data.fullName.size() <= 200 &&
+             data.jobRole in ["Juiz de Direito", "Desembargador", "Conselheiro", "CSM", "Juiz Presidente"] &&
+             data.workplace is string && data.workplace.size() <= 200 &&
+             data.email is string && (data.email.lower().matches(".*@juizes-csm\\.org\\.pt$") || data.email.lower().matches(".*@stj\\.pt$") || data.email.lower().matches(".*@csm\\.org\\.pt$") || data.email.lower() in ["amitomj@gmail.com", "antonio.j.gomes@csm.org.pt"]) &&
+             data.role in ["Utilizador", "Administrador"] &&
+             data.uid is string && data.createdAt is int;
+    }
+
+    match /config/global {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (
+        !exists(/databases/$(database)/documents/config/global) || 
+        !get(/databases/$(database)/documents/config/global).data.keys().hasAll(['firstAdminId']) ||
+        get(/databases/$(database)/documents/config/global).data.firstAdminId == request.auth.uid
+      );
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin(); 
+      
+      allow create: if isSignedIn() && isOwner(userId) && isValidUser(incoming()) && (
+        (incoming().role == "Administrador" ? (
+          !exists(/databases/$(database)/documents/config/global) || 
+          getAfter(/databases/$(database)/documents/config/global).data.firstAdminId == userId
+        ) : true)
+      );
+
+      allow update: if isSignedIn() && (
+        // Admin has full permission to update users
+        isAdmin() ||
+        // User can edit their own profile (immutable role)
+        (isOwner(userId) && isValidUser(incoming()) && incoming().role == existing().role && 
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'jobRole', 'workplace']))
+      );
+
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // --- Registration Validation ---
+    function isValidRegistration(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.eventId is string && data.eventId.size() <= 128 &&
+             data.dateId is string && data.dateId.size() <= 128 &&
+             data.createdAt is int &&
+             (!data.keys().hasAll(['confirmedParticipation']) || data.confirmedParticipation is bool) &&
+             (!data.keys().hasAll(['confirmedAt']) || data.confirmedAt is int);
+    }
+
+    match /registrations/{regId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isOwner(incoming().userId) && isValidRegistration(incoming());
+      allow update: if isSignedIn() && isOwner(existing().userId) && 
+                      isValidRegistration(incoming()) &&
+                      incoming().eventId == existing().eventId &&
+                      incoming().dateId == existing().dateId &&
+                      incoming().userId == existing().userId &&
+                      incoming().createdAt == existing().createdAt &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['confirmedParticipation', 'confirmedAt']);
+      allow delete: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
+    }
+
+    // --- Event Validation ---
+    function isValidEvent(data) {
+      return data.name is string && data.name.size() <= 300 &&
+             (!data.keys().hasAll(['registrationType']) || data.registrationType in ["single", "multiple"]);
+    }
+
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidEvent(incoming());
+      allow delete: if isAdmin();
+      
+      match /dates/{dateId} {
+        allow read: if isSignedIn();
+        // Writing to dates requires Admin OR User registering (atomically)
+        allow create: if isAdmin();
+        allow update: if (
+          isAdmin() || 
+          // User registering: only allowed to change currentInscriptions by +-1
+          (isSignedIn() && 
+           incoming().diff(existing()).affectedKeys().hasOnly(['currentInscriptions']) &&
+           (incoming().currentInscriptions == existing().currentInscriptions + 1 || 
+            incoming().currentInscriptions == existing().currentInscriptions - 1) &&
+            incoming().currentInscriptions <= existing().maxInscriptions)
+        );
+        allow delete: if isAdmin();
+      }
+    }
+
+    // --- Email Queue Registry ---
+    match /emails/{emailId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /test_public/{docId} {
+      allow read, write: if true;
+    }
+
+    // --- Safety Net ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

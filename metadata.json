@@ -1,0 +1,6 @@
+{
+  "name": "GESTÃO DE EVENTOS",
+  "description": "Plataforma de gestão e inscrição em eventos para o Conselho Superior da Magistratura e STJ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

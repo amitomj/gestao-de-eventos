@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "steps": [
+    "Attempting login for csm-backend-worker@juizes-csm.org.pt",
+    "Login successful: uid=Re77WEVcomQhAzTWWGUtEOcGHgJ3, email=csm-backend-worker@juizes-csm.org.pt"
+  ],
+  "currentUser": {
+    "uid": "Re77WEVcomQhAzTWWGUtEOcGHgJ3",
+    "email": "csm-backend-worker@juizes-csm.org.pt"
+  },
+  "decodedToken": {
+    "iss": "https://securetoken.google.com/gestao-de-eventos-25d3b",
+    "aud": "gestao-de-eventos-25d3b",
+    "auth_time": 1797981030,
+    "user_id": "Re77WEVcomQhAzTWWGUtEOcGHgJ3",
+    "sub": "Re77WEVcomQhAzTWWGUtEOcGHgJ3",
+    "iat": 1797981030,
+    "exp": 1797984630,
+    "email": "csm-backend-worker@juizes-csm.org.pt",
+    "email_verified": false,
+    "firebase": {
+      "identities": {
+        "email": [
+          "csm-backend-worker@juizes-csm.org.pt"
+        ]
+      },
+      "sign_in_provider": "password"
+    }
+  }
+}
